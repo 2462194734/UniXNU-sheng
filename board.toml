@@ -10,8 +10,10 @@
 
 
 ["userdata"]
-"first_lba" = 3094592
-"last_lba" = 64007162
+# 128 GiB ipados partition carved from the tail of the 512 GB stock userdata:
+# 59,039,488..92,593,919 (4K LBAs), between Android userdata and Sharky's winesp.
+"first_lba" = 59039488
+"last_lba" = 92593919
 "lba_bytes" = 4096
 
 
@@ -64,7 +66,7 @@
 tool = "scripts/build-boot-runtime.py"
 target = "ios27"
 build = "24A446"
-data_gib = 215
+data_gib = 105
 skip_setup = true
 trust_components = ["StaticTrustCache", "Cryptex1,SystemTrustCache", "Cryptex1,AppTrustCache"]
 wallpapers = ["ipados27", "ipados27-floating"]

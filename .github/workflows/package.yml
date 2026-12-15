@@ -51,9 +51,23 @@ jobs:
           repository: UniXNU/uefi-sheng
           path: uefi-sheng
           submodules: recursive
+      - name: root partition name (ipados)
+        run: |
+          f=device/drivers/ShengUfs/RootLayout.h
+          python3 - "$f" <<'PY'
+          import sys
+          from pathlib import Path
+          p = Path(sys.argv[1])
+          s = p.read_text()
+          old = 'static const char wanted[] = "userdata";'
+          new = 'static const char wanted[] = "ipados";'
+          assert s.count(old) == 1, f'{old!r} appears {s.count(old)} times in {p}'
+          p.write_text(s.replace(old, new))
+          print(f'patched {p}: root partition is now ipados')
+          PY
       - name: tools
         run: |
-          brew install dtc llvm lld cmake mtools ninja glslang shaderc spirv-tools bison pkgconf rustup blacktop/tap/ipsw
+          brew install dtc llvm lld cmake mtools ninja glslang shaderc spirv-tools bison pkgconf rustup zstd blacktop/tap/ipsw
           {
             echo "$HOME/.cargo/bin"
             echo "/opt/homebrew/opt/llvm/bin"
@@ -135,6 +149,29 @@ jobs:
             args+=(--init-data)
           fi
           scripts/package.sh "${args[@]}"
+      - name: userdata image
+        if: inputs.os == '27'
+        env:
+          UNIXNU_UNIQUE_CHIP_ID: ${{ secrets.UNIXNU_UNIQUE_CHIP_ID }}
+        run: |
+          df -h .
+          cd UniXNU
+          ./unixnu build userdata -D ../device --os 27 --dry-run
+          ./unixnu build userdata -D ../device --os 27
+          df -h .
+          mkdir -p ../artifacts/userdata
+          zstd -T0 -3 --sparse out/sheng/ipados-27.0.1-24A446/sheng_ipados27/userdata/userdata-root.img -o ../artifacts/userdata/userdata-root.img.zst
+          cp out/sheng/ipados-27.0.1-24A446/sheng_ipados27/userdata/userdata-root.json ../artifacts/userdata/
+          ls -lh ../artifacts/userdata
+      - name: userdata artifact
+        if: inputs.os == '27'
+        uses: actions/upload-artifact@v4
+        with:
+          name: userdata-${{ inputs.os }}
+          retention-days: 1
+          if-no-files-found: error
+          compression-level: 0
+          path: artifacts/userdata/
       - uses: actions/cache/save@v4
         if: always() && inputs.os == '27' && steps.data-cache.outputs.cache-hit != 'true' && hashFiles('UniXNU/out/sheng/ipados-27.0.1-24A446/sheng_ipados27/runtime/data.dbr') != ''
         with:
