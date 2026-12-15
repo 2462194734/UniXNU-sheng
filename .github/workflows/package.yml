@@ -136,6 +136,9 @@ jobs:
           if not path.is_file() and os.environ['INIT_DATA'] != 'true':
               raise SystemExit('No saved seed. Supply the ORIGINAL seed for an existing installation, or select init_data for a FIRST installation')
           PY
+      - name: fetch Wi-Fi runtime sources
+        run: |
+          python3 device/drivers/Ath12kWifi/tools/fetch-sources.py
       - name: package
         working-directory: device
         env:
@@ -148,7 +151,16 @@ jobs:
           if [ "$OS_PROFILE" = 27 ] && [ "$INIT_DATA" = true ]; then
             args+=(--init-data)
           fi
+          set +e
           scripts/package.sh "${args[@]}"
+          rc=$?
+          if [ "$rc" -ne 0 ]; then
+            echo "===== package failed ($rc); runtime log tail ====="
+            tail -n 250 ../UniXNU/out/sheng/ipados-27.0.1-24A446/sheng_ipados27/logs/runtime.log 2>/dev/null || true
+            echo "===== logs directory ====="
+            ls -la ../UniXNU/out/sheng/ipados-27.0.1-24A446/sheng_ipados27/logs 2>/dev/null || true
+          fi
+          exit "$rc"
       - name: userdata image
         if: inputs.os == '27'
         env:
