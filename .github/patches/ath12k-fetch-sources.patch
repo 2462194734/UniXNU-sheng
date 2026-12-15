@@ -1,0 +1,20 @@
+diff --git a/tools/fetch-sources.py b/tools/fetch-sources.py
+index a0b9dfc..2b1d5d1 100644
+--- a/tools/fetch-sources.py
++++ b/tools/fetch-sources.py
+@@ -25,7 +25,14 @@ def resolve(name, source, check_only):
+                         "--filter=blob:none", "--sparse", source["url"], str(directory)], check=True)
+     revision = git(directory, "rev-parse", "HEAD")
+     if revision != source["commit"]:
+-        raise SystemExit(f"{name}: expected {source['commit']}, found {revision}; preserve the existing checkout and select the locked source")
++        if check_only:
++            raise SystemExit(f"{name}: expected {source['commit']}, found {revision}; preserve the existing checkout and select the locked source")
++        # The ref (for example releng/15.1) may have moved since the source lock was written.
++        subprocess.run(["git", "-C", str(directory), "fetch", "--depth", "1", "origin", source["commit"]], check=True)
++        subprocess.run(["git", "-C", str(directory), "checkout", "--detach", "FETCH_HEAD"], check=True)
++        revision = git(directory, "rev-parse", "HEAD")
++    if revision != source["commit"]:
++        raise SystemExit(f"{name}: expected {source['commit']}, found {revision}; the pinned commit could not be checked out")
+     paths = [path.strip("/") for path in source["paths"]]
+     # Some hosts have case-folding changes in unrelated kernel headers; only
+     # imported source directories participate in this component's identity.
